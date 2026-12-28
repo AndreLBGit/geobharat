@@ -479,6 +479,11 @@ body.tv *:focus-visible{outline-width:5px}
     <div class="keys" id="keysHint"></div>
    </div>
    <div class="side">
+    <div class="box" id="lbHome">
+      <div class="eyebrow" id="lbHomeT"></div>
+      <div class="mini" id="lbHomeS" style="margin:0 0 10px"></div>
+      <button type="button" class="btn small" id="lbHomeB"></button>
+    </div>
     <div class="box" id="remBox">
       <div class="eyebrow" id="tRemTitle"></div>
       <label class="check"><input type="checkbox" id="remOn"><span id="tRemOn"></span></label>
@@ -567,6 +572,21 @@ body.tv *:focus-visible{outline-width:5px}
     <p class="mini" id="pcNote"></p>
     <div class="ctabs" id="pcTabs" role="group"><button type="button" id="pcT1"></button><button type="button" id="pcT2"></button><button type="button" id="pcT3"></button><button type="button" id="pcT4"></button></div>
     <div id="pcBody"></div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="lb" class="pad hidden">
+    <div class="plhead"><button type="button" class="btn ghost small" id="lbBack"></button></div>
+    <div class="eyebrow" id="lbEye"></div>
+    <h1 class="lh1" id="lbTitle"></h1>
+    <div class="rkcard"><div class="rkr" id="lbPts"></div><div class="mini" id="lbSub"></div><div class="mini" id="lbRank" style="font-weight:700;color:var(--navy)"></div></div>
+    <div class="seg" id="lbSeg" role="group"><button type="button" id="lbT1"></button><button type="button" id="lbT2"></button><button type="button" id="lbT3"></button></div>
+    <div class="mini" id="lbNote"></div>
+    <ol class="rkboard" id="lbList"></ol>
+    <label class="mini" for="lbName" id="lbNameL" style="display:block;margin-top:18px"></label>
+    <div class="row" style="flex-wrap:nowrap"><input type="text" id="lbName" maxlength="14" autocomplete="off" class="rkname" style="flex:1;min-width:0;margin-top:0"><button type="button" class="btn small" id="lbSave"></button></div>
+    <div class="eyebrow" id="lbRecT" style="margin-top:20px"></div>
+    <table class="brk"><tbody id="lbRec"></tbody></table>
   </section>
 
   <!-- FULL MOCK EXAM -->
@@ -722,6 +742,7 @@ body.tv *:focus-visible{outline-width:5px}
   </section>
 </main>
 
+<script src="firebase-config.js"></script>
 <script>
 (function(){
   /* ---------- Levels ---------- */
@@ -3644,12 +3665,12 @@ var QC=[
   $("spokes").innerHTML=sp;
 
   function show(id){
-    view=id;["start","quiz","result","learn","play","rk","fm","ca","pc"].forEach(function(x){$(x).classList.toggle("hidden",x!==id)});
+    view=id;["start","quiz","result","learn","play","rk","fm","ca","pc","lb"].forEach(function(x){$(x).classList.toggle("hidden",x!==id)});
     $("tabs").classList.toggle("off",id==="quiz"||id==="result"||id==="rk"||id==="fm");
-    $("tabQuiz").setAttribute("aria-pressed",id!=="learn"&&id!=="play"&&id!=="ca"&&id!=="pc");
+    $("tabQuiz").setAttribute("aria-pressed",id!=="learn"&&id!=="play"&&id!=="ca"&&id!=="pc"&&id!=="lb");
     $("tabCa").setAttribute("aria-pressed",id==="ca");
     if(id!=="rk")rkStop();
-    $("tabPlay").setAttribute("aria-pressed",id==="play"||id==="pc");
+    $("tabPlay").setAttribute("aria-pressed",id==="play"||id==="pc"||id==="lb");
     $("tabLearn").setAttribute("aria-pressed",id==="learn");
   }
   function shuffle(a){a=a.slice();for(var j=a.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1));var t=a[j];a[j]=a[k];a[k]=t}return a}
@@ -3702,6 +3723,7 @@ var QC=[
   /* ---------- scoreboard ---------- */
   function cell(tag,text,cls){var e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
   function renderBoard(){
+    lbHomePaint();
     $("tBoard").textContent=u("board");
     $("tRecent").textContent=u("recent");
     var live=streak.count>0&&(streak.last===today()||streak.last===yesterday()||fzSaves());
@@ -4862,7 +4884,7 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
     $("langEn").setAttribute("aria-pressed",L===0);
     $("langHi").setAttribute("aria-pressed",L===1);
     applyQMode();
-    renderLevels();renderCats();renderReminder();renderBoard();
+    renderLevels();renderCats();renderReminder();renderBoard();if(view==="lb"&&PS.lbEye){lbText();lbPaint()}
     applyLearnStatic();applyPlayStatic();
     $("langEn2").setAttribute("aria-pressed",L===0);
     $("langHi2").setAttribute("aria-pressed",L===1);
@@ -5591,7 +5613,7 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
 
   /* ---------- ranked duels ---------- */
   /* To switch on real online duels, paste your Firebase web config here (see FIREBASE_SETUP.md). Leave null for practice duels. */
-  var FIREBASE_CONFIG=null;
+  var FIREBASE_CONFIG=(window.GB_FIREBASE&&window.GB_FIREBASE.apiKey)?window.GB_FIREBASE:null;
   var RK_N=10,rkS=null,rkNet=null;
   function rkLoad(){
     var d=jGet("geobharat-rk",null);
@@ -5652,10 +5674,12 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
       uid:function(){return uid},
       put:function(mid,i,data){return db.ref("matches/"+mid+"/ans/"+uid+"/"+i).set(data)},
       watch:function(mid,ou,cb){var r=db.ref("matches/"+mid+"/ans/"+ou),hh=r.on("value",function(sn){cb(sn.val()||{})});return function(){r.off("value",hh)}},
-      board:function(){return ready().then(function(){return db.ref("ratings").orderByChild("r").limitToLast(10).once("value")}).then(function(sn){var a=[];sn.forEach(function(c){var v=c.val();a.push({name:v.name,r:v.r,uid:c.key})});return a.reverse()})},
+      board:function(n){return ready().then(function(){return db.ref("ratings").orderByChild("r").limitToLast(n||10).once("value")}).then(function(sn){var a=[];sn.forEach(function(c){var v=c.val();a.push({name:v.name,r:v.r,uid:c.key})});return a.reverse()})},
       save:function(me){return db.ref("ratings/"+uid).set({name:me.name,r:me.r,ts:Date.now()})},
+      allPut:function(d){return ready().then(function(){return db.ref("alltime/"+uid).set({n:String(d.n||"Player").slice(0,14),p:Math.min(10000000,Math.round(d.p)),g:Math.min(10000000,Math.round(d.g)),ts:Date.now()})})},
+      allBoard:function(n){return ready().then(function(){return db.ref("alltime").orderByChild("p").limitToLast(n||10).once("value")}).then(function(sn){var a=[];sn.forEach(function(c){var v=c.val()||{};a.push({name:v.n||"Player",p:v.p||0,g:v.g||0,uid:c.key})});return a.reverse()})},
       weekPut:function(w,d){return ready().then(function(){return db.ref("weekly/"+w+"/"+uid).set({n:String(d.n||"Player").slice(0,14),p:Math.min(100000,Math.round(d.p)),g:Math.min(100000,Math.round(d.g)),ts:Date.now()})})},
-      weekBoard:function(w){return ready().then(function(){return db.ref("weekly/"+w).orderByChild("p").limitToLast(10).once("value")}).then(function(sn){var a=[];sn.forEach(function(c){var v=c.val()||{};a.push({name:v.n||"Player",p:v.p||0,uid:c.key})});return a.reverse()})}
+      weekBoard:function(w,n){return ready().then(function(){return db.ref("weekly/"+w).orderByChild("p").limitToLast(n||10).once("value")}).then(function(sn){var a=[];sn.forEach(function(c){var v=c.val()||{};a.push({name:v.n||"Player",p:v.p||0,uid:c.key})});return a.reverse()})}
     };
   }
   function rkGetNet(){
@@ -5822,7 +5846,7 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
     if(res===1)R.w++;else if(res===0)R.l++;else R.d++;
     rkSave(R);
     var net=rkGetNet();if(net&&!S.m.opp.bot)try{net.save(R)}catch(e){}
-    var wkw=wkGet();wkw.p+=Math.min(300,Math.round(S.pts/10)+(res===1?20:0));wkw.g++;jSet("geobharat-wk",wkw);wkSync();
+    wkBump(Math.min(300,Math.round(S.pts/10)+(res===1?20:0)));
     if(S.unwatch){try{S.unwatch()}catch(e){}S.unwatch=null}
     rkSub("rkRes");
     $("rkResT").textContent=p("qRk")+" · "+lvName(S.lv);
@@ -5881,6 +5905,7 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
 
     planCard(g);
     nqCard(g);
+    lbCard(g);
 
     var ch=card(p("chalT"),p("chalD"));
     ch.r.appendChild(mk("button","btn small",p("chalGo"),function(){startChal(chSeed(),lvl,null)}));g.appendChild(ch.c);
@@ -6621,6 +6646,13 @@ var INDIA_MAP={"vb":"5 -1 503 571","s":{"LA":"M90 20L89 23L90 25L96 28L104 33L10
       plHints:["Answer outline","उत्तर की रूपरेखा"],plMarks:["{m} marks · {w} words","{m} अंक · {w} शब्द"],
       plEmpty:["Nothing saved yet.","अभी कुछ सेव नहीं है।"],plDel:["Delete","हटाएँ"],plOpenP:["Open","खोलें"],plQn:["{n} questions","{n} प्रश्न"],
       wkT:["This week's top players","इस हफ़्ते के शीर्ष खिलाड़ी"],wkMe:["Your week: {p} points from {g} rounds. Resets every Monday.","आपका हफ़्ता: {g} राउंड से {p} अंक। हर सोमवार रीसेट।"],
+      lbEye:["Leaderboard","लीडरबोर्ड"],lbTitle:["🏆 Top players","🏆 शीर्ष खिलाड़ी"],lbWk:["This week","इस हफ़्ते"],lbAt:["All-time","अब तक"],lbRk:["Ranked","रैंक्ड"],
+      lbSubWk:["points this week · {g} rounds · resets Monday","इस हफ़्ते के अंक · {g} राउंड · सोमवार को रीसेट"],lbSubAt:["points in total · {g} rounds","कुल अंक · {g} राउंड"],lbSubRk:["rating · {w} won · {l} lost · {d} drawn","रेटिंग · {w} जीत · {l} हार · {d} ड्रॉ"],
+      lbRank:["You are #{r} on this board","इस बोर्ड पर आप #{r} पर हैं"],lbNot:["You are not in the top 20 yet. Finish a round of 5 or more questions to climb.","आप अभी शीर्ष 20 में नहीं हैं। चढ़ने के लिए 5 या अधिक प्रश्नों का राउंड पूरा करें।"],
+      lbOff:["The online board is not switched on in this build. Your points are saved on this phone and will join the board once it is.","ऑनलाइन बोर्ड इस संस्करण में चालू नहीं है। आपके अंक इस फ़ोन में सेव हैं और बोर्ड चालू होते ही जुड़ जाएँगे।"],
+      lbNameL:["Your name on the board","बोर्ड पर आपका नाम"],lbSave:["Save","सेव"],lbSaved:["Name saved","नाम सेव हो गया"],lbRecT:["Your record","आपका रिकॉर्ड"],
+      lbG:["Rounds played","खेले गए राउंड"],lbPf:["Perfect rounds","पूर्ण अंक वाले राउंड"],lbMk:["Mock exams","मॉक परीक्षाएँ"],lbWn:["Ranked wins","रैंक्ड जीत"],lbEmpty:["No players yet. Be the first!","अभी कोई खिलाड़ी नहीं। पहले आप बनें!"],
+      lbHomeT:["🏆 Leaderboard","🏆 लीडरबोर्ड"],lbHomeS:["{p} points this week","इस हफ़्ते {p} अंक"],lbHomeB:["See the board","बोर्ड देखें"],lbCardD:["{p} points this week. See where you stand.","इस हफ़्ते {p} अंक। देखें आप कहाँ हैं।"],
       wkOff:["Online weekly board is off in this build. Your points still count.","इस संस्करण में ऑनलाइन साप्ताहिक बोर्ड बंद है। आपके अंक फिर भी गिने जाते हैं।"],wkErr:["Could not load the board.","बोर्ड लोड नहीं हो सका।"],
       pnT:["Study plan","अध्ययन योजना"],pnD:["Pick your exam date and daily time. You get a short checklist every day.","परीक्षा की तारीख और रोज़ का समय चुनें। हर दिन एक छोटी चेकलिस्ट मिलेगी।"],
       pnExam:["Exam date","परीक्षा की तारीख"],pnTime:["Time per day","रोज़ का समय"],pnM30:["30 minutes","30 मिनट"],pnM60:["1 hour","1 घंटा"],pnM90:["1.5 hours","1.5 घंटे"],
@@ -6650,7 +6682,7 @@ var INDIA_MAP={"vb":"5 -1 503 571","s":{"LA":"M90 20L89 23L90 25L96 28L104 33L10
       wrChecking:["Checking your answer…","आपका उत्तर जाँचा जा रहा है…"],wrScore:["Score","अंक"],wrIntro:["A stronger introduction","बेहतर भूमिका"],
       wrHist:["Your past answers ({n})","आपके पिछले उत्तर ({n})"],wrW:["words","शब्द"],wrWriteIt:["✍ Write this answer","✍ यह उत्तर लिखें"]
     };
-    Object.keys(PLW).forEach(function(k){PS[k]=PLW[k]});
+    Object.keys(PLW).forEach(function(k){PS[k]=PLW[k]});lbHomePaint();
 
     var AI={model:"claude-sonnet-5-5",url:"https://api.anthropic.com/v1/messages"};
     var tab="check",photos=[],typeSel="auto",checkRes=null,busy=false,ctl=null,msg="",
@@ -7077,16 +7109,26 @@ var INDIA_MAP={"vb":"5 -1 503 571","s":{"LA":"M90 20L89 23L90 25L96 28L104 33L10
     if(!w||w.w!==wkWeek()||typeof w.p!=="number")w={w:wkWeek(),p:0,g:0};
     return w;
   }
+  function atGet(){
+    var a=jGet("geobharat-at",null);
+    if(!a||typeof a.p!=="number"){var w0=wkGet();a={p:w0.p,g:w0.g}}
+    return a;
+  }
+  function wkBump(pts){
+    var a=atGet(),w=wkGet();
+    w.p+=pts;w.g++;jSet("geobharat-wk",w);
+    a.p+=pts;a.g++;jSet("geobharat-at",a);
+    wkSync();
+  }
   function wkSync(){
-    var n=rkGetNet(),w=wkGet();
-    if(!n||!n.weekPut||!w.g)return;
-    try{var r=n.weekPut(w.w,{n:rkLoad().name,p:w.p,g:w.g});if(r&&r.catch)r.catch(function(){})}catch(e){}
+    var n=rkGetNet(),w=wkGet(),a=atGet(),nm=rkLoad().name;
+    if(!n)return;
+    try{if(n.weekPut&&w.g){var r=n.weekPut(w.w,{n:nm,p:w.p,g:w.g});if(r&&r.catch)r.catch(function(){})}}catch(e){}
+    try{if(n.allPut&&a.g){var r2=n.allPut({n:nm,p:a.p,g:a.g});if(r2&&r2.catch)r2.catch(function(){})}}catch(e){}
   }
   function wkAdd(score,t){
     if(!(t>=5))return;
-    var w=wkGet();
-    w.p+=Math.min(200,score*10+(score===t?20:0));w.g++;
-    jSet("geobharat-wk",w);wkSync();
+    wkBump(Math.min(200,score*10+(score===t?20:0)));
   }
   function wkPaint(){
     $("rkWkT").textContent=p("wkT");
@@ -7108,6 +7150,72 @@ var INDIA_MAP={"vb":"5 -1 503 571","s":{"LA":"M90 20L89 23L90 25L96 28L104 33L10
       });
     },function(){ol.innerHTML="";row(p("wkErr"))});
   }
+  /* ---- Round 11: leaderboard screen (This week / All-time / Ranked) ---- */
+  var lbTab="wk",lbReq=0;
+  function lbHomePaint(){
+    if(!$("lbHome")||!PS.lbHomeT)return;
+    $("lbHomeT").textContent=p("lbHomeT");$("lbHomeS").textContent=fmt(p("lbHomeS"),{p:wkGet().p});$("lbHomeB").textContent=p("lbHomeB");
+  }
+  function lbCard(g){
+    var c=card(p("lbHomeT"),fmt(p("lbCardD"),{p:wkGet().p}));
+    c.r.appendChild(mk("button","btn small",p("lbHomeB"),lbOpen));g.appendChild(c.c);
+  }
+  function lbOpen(){
+    show("lb");window.scrollTo(0,0);
+    lbText();
+    $("lbName").value=rkLoad().name;
+    wkSync();lbPaint();
+  }
+  function lbText(){
+    $("lbBack").textContent=p("back");$("lbEye").textContent=p("lbEye");$("lbTitle").textContent=p("lbTitle");
+    $("lbT1").textContent=p("lbWk");$("lbT2").textContent=p("lbAt");$("lbT3").textContent=p("lbRk");
+    $("lbNameL").textContent=p("lbNameL");$("lbSave").textContent=p("lbSave");$("lbRecT").textContent=p("lbRecT");
+  }
+  function lbPaint(){
+    var n=rkGetNet(),w=wkGet(),a=atGet(),R=rkLoad(),st=stats();
+    ["wk","at","rk"].forEach(function(k,i){$("lbT"+(i+1)).classList.toggle("on",k===lbTab)});
+    var big=lbTab==="wk"?w.p:lbTab==="at"?a.p:R.r;
+    $("lbPts").textContent=big;
+    $("lbSub").textContent=lbTab==="wk"?fmt(p("lbSubWk"),{g:w.g}):lbTab==="at"?fmt(p("lbSubAt"),{g:a.g}):fmt(p("lbSubRk"),{w:R.w,l:R.l,d:R.d});
+    $("lbRank").textContent="";
+    var rec=$("lbRec");rec.innerHTML="";
+    [[p("lbG"),a.g],[p("lbPf"),st.perfect],[p("lbMk"),st.mocks],[p("lbWn"),R.w]].forEach(function(r){
+      var tr=document.createElement("tr"),c1=document.createElement("td"),c2=document.createElement("td");
+      c1.textContent=r[0];c2.textContent=r[1];tr.appendChild(c1);tr.appendChild(c2);rec.appendChild(tr);
+    });
+    var ol=$("lbList");ol.innerHTML="";
+    function row(t){var li=document.createElement("li");li.textContent=t;ol.appendChild(li)}
+    var f=null;
+    if(n){
+      if(lbTab==="wk"&&n.weekBoard)f=function(){return n.weekBoard(w.w,20)};
+      else if(lbTab==="at"&&n.allBoard)f=function(){return n.allBoard(20)};
+      else if(lbTab==="rk"&&n.board)f=function(){return n.board(20)};
+    }
+    $("lbNote").textContent=f?"":p("lbOff");
+    if(!f){return}
+    var my=++lbReq;row("…");
+    f().then(function(list){
+      if(my!==lbReq||view!=="lb")return;
+      ol.innerHTML="";
+      if(!list.length){row(p("lbEmpty"));return}
+      var medal=["🥇","🥈","🥉"],mine=-1;
+      list.forEach(function(x,k){
+        var li=document.createElement("li"),isMe=!!(n.uid&&x.uid===n.uid());if(isMe){li.className="me";mine=k}
+        var l=document.createElement("span");l.textContent=(medal[k]||(k+1)+".")+" "+x.name;
+        var r=document.createElement("b");r.textContent=lbTab==="rk"?x.r:x.p;li.appendChild(l);li.appendChild(r);ol.appendChild(li);
+      });
+      $("lbRank").textContent=mine>=0?fmt(p("lbRank"),{r:mine+1}):p("lbNot");
+    },function(){if(my!==lbReq||view!=="lb")return;ol.innerHTML="";row(p("wkErr"))});
+  }
+  [["lbT1","wk"],["lbT2","at"],["lbT3","rk"]].forEach(function(t){$(t[0]).onclick=function(){lbTab=t[1];lbPaint()}});
+  $("lbBack").onclick=function(){showPlay()};
+  $("lbHomeB").onclick=lbOpen;
+  $("lbSave").onclick=function(){
+    var R=rkLoad(),nm=($("lbName").value||"").replace(/[<>]/g,"").trim().slice(0,14);
+    if(!nm)return;R.name=nm;rkSave(R);$("lbName").value=nm;
+    var n=rkGetNet();try{if(n&&n.save&&(R.w+R.l+R.d>0)){var r=n.save(R);if(r&&r.catch)r.catch(function(){})}}catch(e){}
+    wkSync();toast(p("lbSaved"));lbPaint();
+  };
   /* ---- Round 10: study plan ---- */
   var planEdit=false;
   function planGet(){var o=jGet("geobharat-plan",null);return o&&o.exam&&/^\d{4}-\d\d-\d\d$/.test(o.exam)?o:null}

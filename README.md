@@ -243,3 +243,8 @@ How it works: the app writes small values with the Capacitor **Preferences** plu
 - The Practice map is now drawn from state outlines traced from a political map of India (simplified, not to scale, not an official boundary). Tiny territories are dots.
 - The News tab and the News widget show only the newest day. Old stories vanish; starred ones stay in Saved. The News widget downloads `ca/ca.json` from GitHub Pages by itself about once an hour, so it changes even if the app is not opened.
 - For the news to change every day, the repo secret `ANTHROPIC_API_KEY` must be set and the "Daily current affairs" workflow must run (Actions, Run workflow, to test). Without it `ca/ca.json` stays as uploaded. It now keeps 7 days.
+
+## Round 12: Leaderboard screen
+
+- New **Leaderboard** screen with three boards: This week, All-time and Ranked. Open it from the home screen box or the Practice tab. It also shows your own points, rank, record and a name box.
+- Online players only appear once you switch on Firebase. The setup is now one file, `www/firebase-config.js`, with the steps and the updated rules (a new `alltime` branch) in `FIREBASE_SETUP.md`. **You must paste the new rules into Firebase.**

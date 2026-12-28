@@ -1,5 +1,5 @@
 /* GeoBharat service worker: works offline after the first visit */
-const CACHE = "geobharat-v12";
+const CACHE = "geobharat-v13";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./privacy.html"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
@@ -7,7 +7,7 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
-  if (e.request.url.indexOf("/ca/") >= 0) { e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request))); return; }
+  if (e.request.url.indexOf("/ca/") >= 0 || e.request.url.indexOf("firebase-config.js") >= 0) { e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request))); return; }
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => {
     const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
   }).catch(() => caches.match("./index.html"))));
