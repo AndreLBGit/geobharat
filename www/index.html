@@ -4772,7 +4772,7 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
         if(e&&(e.code==="not_granted"||e.code==="sampling_disabled")){sample=null;applyLearnStatic()}
         setRStatus(u("lFail"),"bad");
         if(lText)$("rFoot").classList.remove("hidden");
-        else if(!sample)offlineNotes();
+        else if(!sample||!lTopic.custom)offlineNotes();
       }
     }finally{
       lBusy=false;lCtl=null;$("skel").classList.add("hidden");box.classList.remove("typing");
