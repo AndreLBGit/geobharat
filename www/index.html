@@ -4755,9 +4755,11 @@ Passes occur where rivers cut through ridges, where glaciers have carved notches
       var r=await sample(prompt,{signal:lCtl.signal,cache:false,modelTier:(lvl==="s68"||lvl==="s910")?"default":"complex",
         onText:function(x){
           $("skel").classList.add("hidden");
+          if(!x.text || !x.text.trim())return;
           lText=base+(base?"\n":"")+x.text;
           mdRender(lText,box,true);
         }});
+      if(!r.text || !r.text.trim())throw new Error("Empty lesson");
       lText=base+(base?"\n":"")+r.text;lTrunc=!!r.truncated;
       mdRender(lText,box,false);
       var cache=jGet("geobharat-lessons",{}),keys=Object.keys(cache);

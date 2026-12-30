@@ -21,7 +21,12 @@ async function learn(t, mode, locale = "en-IN") {
     if (mode === "offline") return;
     let attempts = 0;
     window.claude = { use: async () => async (_, options) => {
+      if (mode === "retry-empty") return { text: ++attempts === 1 ? "Saved lesson" : "  " };
       if (++attempts > 1) return { text: "Reconnected lesson" };
+      if (mode === "empty-final") {
+        options.onText({ text: "First paragraph" });
+        return { text: "" };
+      }
       if (mode === "partial") options.onText({ text: "First paragraph" });
       throw new TypeError("Failed to fetch");
     }};
@@ -64,4 +69,22 @@ test("a custom topic keeps the connection error instead of unrelated notes", asy
   await page.click("#customGo");
   assert.equal(await page.innerText("#lesson"), "");
   assert.match(await page.innerText("#rStatus"), /connection/);
+});
+
+test("an empty final response keeps the streamed paragraph", async t => {
+  const page = await learn(t, "empty-final");
+  await page.locator("#tgrid button").first().click();
+  assert.equal(await page.innerText("#lesson"), "First paragraph");
+  assert.equal(await page.evaluate(() => localStorage.getItem("geobharat-lessons")), null);
+});
+
+test("a blank second explanation leaves the cached lesson intact", async t => {
+  const page = await learn(t, "retry-empty");
+  const topic = page.locator("#tgrid button").first();
+  await topic.click();
+  assert.equal(await page.innerText("#lesson"), "Saved lesson");
+  await page.click("#lMore");
+  await page.click("#lBack");
+  await topic.click();
+  assert.equal(await page.innerText("#lesson"), "Saved lesson");
 });
